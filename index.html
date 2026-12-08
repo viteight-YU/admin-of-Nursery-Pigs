@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>八場戰情儀表板與管理後台（管理者端）</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --teal: #0f766e;
+    --amber: #b45309;
+    --yellow-bg: #fef08a;
+    --red-bg: #fecaca;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    width: 100%;
+    overflow-x: hidden;
+  }
+  .topbar {
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .topbar-title { font-size: 16px; font-weight: 900; }
+  .nav-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .nav-btn {
+    border: none;
+    background: #1e293b;
+    color: #cbd5e1;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .nav-btn.active { background: #14b8a6; color: #042f2e; }
+  .container-full { width: 100%; padding: 12px; }
+
+  .dual-stage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .stage-panel {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+  }
+  .stage-panel.nursery { border-top: 5px solid #0f766e; }
+  .stage-panel.finisher { border-top: 5px solid #b45309; }
+  .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .panel-title { font-size: 17px; font-weight: 900; }
+  .sub-kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sub-kpi { background: #f8fafc; padding: 8px 10px; border-radius: 10px; border: 1px solid #e2e8f0; }
+  .sub-kpi-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .sub-kpi-num { font-size: 20px; font-weight: 900; margin-top: 3px; }
+
+  /* 8場各自卡片網格 */
+  .farms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .farm-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+  }
+  .farm-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .farm-card-name { font-size: 16px; font-weight: 900; }
+
+  .summary-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 14px;
+  }
+  .alert-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .alert-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    font-size: 13px;
+  }
+  .alert-item.red { background: #fecaca; border-color: #ef4444; }
+  .alert-item.yellow { background: #fef08a; border-color: #eab308; }
+
+  .toolbar {
+    background: #fff;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .filter-group, .action-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pill-btn {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #334155;
+  }
+  .pill-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .btn {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: none;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    color: #fff;
+  }
+  .btn-line { background: #06c755; }
+  .btn-blue { background: #2563eb; }
+  .btn-teal { background: #0f766e; }
+  .btn-slate { background: #475569; }
+  .btn-red { background: #dc2626; }
+
+  .table-wrap {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    overflow-x: auto;
+    width: 100%;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { background: #f8fafc; font-weight: 800; color: #334155; position: sticky; top: 0; z-index: 2; }
+  tr.row-yellow { background: var(--yellow-bg); }
+  tr.row-red { background: var(--red-bg); }
+  tr.row-cleared { opacity: 0.55; background: #f8fafc; }
+
+  /* 週別矩陣表格 */
+  .matrix-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .matrix-table th, .matrix-table td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: center; }
+  .matrix-table th { background: #e2e8f0; color: #0f172a; font-weight: 800; }
+  .matrix-table td.sticky-col, .matrix-table th.sticky-col {
+    position: sticky; left: 0; background: #f8fafc; z-index: 3; font-weight: 900; border-right: 2px solid #64748b;
+  }
+  .cell-red { background: #fecaca !important; color: #991b1b; font-weight: 800; }
+  .cell-yellow { background: #fde68a !important; color: #92400e; font-weight: 800; }
+  .cell-latest { background: #fef08a !important; outline: 2px solid #ca8a04; font-weight: 900; }
+
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .tag-n { background: #ccfbf1; color: #115e59; }
+  .tag-f { background: #fef3c7; color: #92400e; }
+  .tag-ok { background: #dcfce7; color: #166534; }
+  .tag-y { background: #eab308; color: #fff; }
+  .tag-r { background: #dc2626; color: #fff; }
+
+  .card-box { background: #fff; border-radius: 12px; padding: 14px; border: 1px solid #e2e8f0; margin-bottom: 14px; }
+  .card-box h3 { margin: 0 0 10px 0; font-size: 16px; font-weight: 900; }
+  input[type="text"], input[type="number"], select {
+    height: 36px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 14px;
+  }
+  .sigma-input { width: 76px !important; height: 30px !important; text-align: center; font-weight: 700; }
+  pre.code-block {
+    background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 10px; font-size: 12px;
+    overflow-x: auto; max-height: 280px; line-height: 1.45;
+  }
+  .staff-chip {
+    display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9; border: 1px solid #cbd5e1;
+    padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; margin: 3px;
+  }
+  .staff-chip button { border: none; background: none; color: #dc2626; font-weight: 900; cursor: pointer; }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff;
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 700; z-index: 90; display: none;
+  }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: none;
+    align-items: center; justify-content: center; padding: 12px; z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box { background: #fff; width: 100%; max-width: 460px; border-radius: 14px; padding: 16px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">📊 八場生產戰情儀表板（管理者端）</div>
+  <div class="nav-tabs">
+    <button type="button" class="nav-btn active" data-tab="overview">1. 在養總覽</button>
+    <button type="button" class="nav-btn" data-tab="details">2. 各場批次明細</button>
+    <button type="button" class="nav-btn" data-tab="weekly">3. 每週死汰矩陣</button>
+    <button type="button" class="nav-btn" data-tab="logs">4. 異動流水帳</button>
+    <button type="button" class="nav-btn" data-tab="settings">5. σ基準與串接設定</button>
+  </div>
+</div>
+
+<!-- 頁面 1：在養總覽 -->
+<div id="tab-overview" class="container-full">
+  <div class="toolbar">
+    <div style="font-weight:900;font-size:15px;">八場即時存欄規模與育成率總覽</div>
+    <div class="action-group">
+      <button type="button" class="btn btn-line" id="btnCopyLineReport">📋 複製 LINE 戰情快報</button>
+      <button type="button" class="btn btn-blue" id="btnPullCloud1">☁️ 從 Google 同步最新</button>
+    </div>
+  </div>
+
+  <!-- 保育7場 vs 後庄肉豬 雙軌總覽 -->
+  <div class="dual-stage-grid">
+    <div class="stage-panel nursery">
+      <div class="panel-header">
+        <span class="panel-title" style="color:#0f766e;">🐷 保育場群存欄總覽（7場）</span>
+        <span id="nActiveTag" class="tag tag-n">0 批在養</span>
+      </div>
+      <div class="sub-kpi-row">
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">保育存欄總頭數</div>
+          <div class="sub-kpi-num" id="nAliveTotal" style="color:#0f766e;">0</div>
+        </div>
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">保育平均育成率</div>
+          <div class="sub-kpi-num" id="nAvgSurv">0%</div>
+        </div>
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">預警批數(紅/黃)</div>
+          <div class="sub-kpi-num" id="nAlertCount">0 / 0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-panel finisher">
+      <div class="panel-header">
+        <span class="panel-title" style="color:#b45309;">🐖 肉豬場存欄總覽（後庄肉豬）</span>
+        <span id="fActiveTag" class="tag tag-f">0 批在養</span>
+      </div>
+      <div class="sub-kpi-row">
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">肉豬存欄總頭數</div>
+          <div class="sub-kpi-num" id="fAliveTotal" style="color:#b45309;">0</div>
+        </div>
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">肉豬平均育成率</div>
+          <div class="sub-kpi-num" id="fAvgSurv">0%</div>
+        </div>
+        <div class="sub-kpi">
+          <div class="sub-kpi-lbl">預警批數(紅/黃)</div>
+          <div class="sub-kpi-num" id="fAlertCount">0 / 0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8個場區各自即時卡片 -->
+  <div style="font-size:14px;font-weight:900;margin-bottom:8px;color:#334155;">🏠 各場區即時存欄與育成率明細卡</div>
+  <div id="farmsSummaryGrid" class="farms-grid"></div>
+
+  <!-- 預警重點關注 -->
+  <div class="summary-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:15px;">🚨 超過各場 μ+1.5σ / μ+3.0σ 預警批次</strong>
+      <span style="font-size:12px;color:#64748b;">紅底：>μ+3.0σ ｜ 黃底：>μ+1.5σ</span>
+    </div>
+    <div id="overviewAlertCards" class="alert-grid"></div>
+  </div>
+</div>
+
+<!-- 頁面 2：各場批次狀況明細 -->
+<div id="tab-details" class="container-full hidden">
+  <div class="toolbar">
+    <div class="filter-group" id="detailFarmFilters"></div>
+    <div class="action-group">
+      <button type="button" class="pill-btn" data-status-filter="alert">🚨 僅看預警</button>
+      <button type="button" class="pill-btn" data-status-filter="cleared">🧹 已出清</button>
+      <button type="button" class="btn btn-blue" id="btnPullCloud2">☁️ 同步</button>
+      <button type="button" class="btn btn-slate" id="btnExportCsv">📥 匯出 CSV</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>場別</th>
+          <th>欄位 / 批次</th>
+          <th>期初頭數</th>
+          <th>累計移入</th>
+          <th>累計死亡(D)</th>
+          <th>安樂死</th>
+          <th>遺失</th>
+          <th>移出/出售</th>
+          <th>累計療</th>
+          <th>累計隔</th>
+          <th>目前存欄</th>
+          <th>本週死汰率</th>
+          <th>育成率</th>
+          <th>狀態</th>
+          <th>校正</th>
+        </tr>
+      </thead>
+      <tbody id="adminTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 頁面 3：每週死汰矩陣 -->
+<div id="tab-weekly" class="container-full hidden">
+  <div class="toolbar">
+    <div class="filter-group">
+      <select id="weeklyFarmSelect" style="font-weight:800;"></select>
+    </div>
+    <div class="action-group">
+      <button type="button" class="btn btn-teal" id="btnToggleMatrixMode">🔄 目前顯示：死亡頭數（點此切換為死亡率 %）</button>
+      <button type="button" class="btn btn-slate" id="btnExportMatrixCsv">📥 匯出矩陣 CSV</button>
+    </div>
+  </div>
+
+  <div style="font-size:12px;color:#475569;margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;">
+    <span>排序規則：依<strong>進場批次（早 → 晚）</strong>排列 ｜ 色塊依該場歷史 <strong>μ+1.5σ (淡黃)</strong> / <strong>μ+3.0σ (粉紅)</strong> 自動標色</span>
+  </div>
+
+  <div class="table-wrap" id="weeklyMatrixWrap"></div>
+</div>
+
+<!-- 頁面 4：異動流水帳 -->
+<div id="tab-logs" class="container-full hidden">
+  <div class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;">🧾 八場日常異動流水帳（含死亡、療、隔、移棟、出售與出清）</h3>
+      <button type="button" class="btn btn-slate" id="btnExportLogsCsv">📥 匯出流水帳 CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>填報日期</th>
+            <th>場別</th>
+            <th>填報人</th>
+            <th>欄位與批次</th>
+            <th>異動類型</th>
+            <th>死亡/安樂死</th>
+            <th>新增療</th>
+            <th>新增隔</th>
+            <th>移轉/出售/入舍</th>
+            <th>目標去向</th>
+            <th>預警燈號</th>
+            <th>剩餘存欄</th>
+          </tr>
+        </thead>
+        <tbody id="logsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 頁面 5：各場 σ 預警基準微調與專用 Google 試算表串接 -->
+<div id="tab-settings" class="container-full hidden">
+  <div class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <h3 style="margin:0;">📐 各場 9～11 月歷史死亡率基準（μ + 1.5σ 反黃 / μ + 3.0σ 反紅）手動微調</h3>
+      <div class="action-group">
+        <button type="button" class="btn btn-teal" id="btnSaveSigmaStats">💾 儲存基準設定</button>
+        <button type="button" class="btn btn-slate" id="btnResetSigmaStats">↺ 恢復 Excel 自動計算值</button>
+      </div>
+    </div>
+    <p style="font-size:12px;color:#475569;margin-top:0;">系統已自動從《保育場日常管理與生產數據彙整總表.xlsx》9～11 月紀錄算出各場歷史平均值（μ）與標準差（σ），您可在此直接修改任一場的黃燈/紅燈百分比門檻：</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>場別</th>
+            <th>歷史週均死亡率(μ)</th>
+            <th>歷史週標準差(σ)</th>
+            <th>週黃燈門檻 (μ+1.5σ %)</th>
+            <th>週紅燈門檻 (μ+3.0σ %)</th>
+            <th>單日黃燈門檻 (μ+1.5σ %)</th>
+            <th>單日紅燈門檻 (μ+3.0σ %)</th>
+          </tr>
+        </thead>
+        <tbody id="sigmaTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card-box">
+    <h3>👷 現場填報人員名單管理</h3>
+    <div style="display:flex;gap:8px;max-width:420px;margin-bottom:10px;">
+      <input type="text" id="adminNewStaff" placeholder="輸入員工姓名..." style="flex:1;">
+      <button type="button" class="btn btn-teal" id="btnAdminAddStaff">➕ 新增人員</button>
+    </div>
+    <div id="adminStaffList"></div>
+  </div>
+
+  <div class="card-box">
+    <h3>🔗 專用 Google 試算表後台串接設定（與前一場區完全獨立）</h3>
+    <p style="font-size:13px;color:#475569;margin-top:0;">請建立一份<strong>新的專用 Google 試算表</strong>，點選「擴充功能 ＞ Apps Script」，貼入下方程式碼並部署為網頁應用程式，將產生的 <code>/exec</code> 網址貼入下方（員工手機端與管理者端共用此網址）：</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <input type="text" id="gasUrlInput" placeholder="https://script.google.com/macros/s/...../exec" style="flex:1;min-width:260px;">
+      <button type="button" class="btn btn-teal" id="btnSaveGasUrl">💾 儲存專用串接網址</button>
+      <button type="button" class="btn btn-blue" id="btnTestSync">☁️ 立即測試建表</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong style="font-size:13px;">📜 專用 Google Apps Script 程式碼（自動建立「八場每日異動流水帳」與「八場在養即時狀態」）：</strong>
+      <button type="button" class="btn btn-slate" id="btnCopyGasCode">📋 一鍵複製程式碼</button>
+    </div>
+    <pre class="code-block" id="gasCodeBlock">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stateSheet = ss.getSheetByName('八場在養即時狀態');
+  if (!stateSheet) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'empty', batches: [] }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var data = stateSheet.getDataRange().getValues();
+  var batches = [];
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][0]) {
+      try { batches.push(JSON.parse(data[i][14])); } catch (err) {}
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', batches: batches }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var logSheet = ss.getSheetByName('八場每日異動流水帳') || ss.insertSheet('八場每日異動流水帳');
+  if (logSheet.getLastRow() === 0) {
+    logSheet.appendRow(['時間戳記', '填報日期', '場別', '填報人員', '欄位與批次', '異動類型', '死亡/安樂死(D)', '今日新增療', '今日新增隔', '移轉/出售/入舍數', '目標去向', '本週累計死汰', '本週死亡率', '預警燈號', '剩餘存欄', '累計育成率']);
+    logSheet.getRange(1, 1, 1, 16).setFontWeight('bold').setBackground('#e2e8f0');
+  }
+
+  var payload = JSON.parse(e.postData.contents);
+  var events = payload.events || [];
+  events.forEach(function(ev) {
+    var row = [
+      ev.ts || new Date(),
+      ev.date || '',
+      ev.farm || '',
+      ev.staff || '',
+      ev.batchTitle || '',
+      ev.type || '',
+      ev.deltaDead || 0,
+      ev.deltaTreat || 0,
+      ev.deltaIso || 0,
+      ev.moveCount || 0,
+      ev.targetDesc || '',
+      ev.wkTotalDead || '',
+      ev.wkRatePct || '',
+      ev.alertLevel || '正常',
+      ev.remainAlive !== undefined ? ev.remainAlive : '',
+      ev.survRate || ''
+    ];
+    logSheet.appendRow(row);
+    var lastRow = logSheet.getLastRow();
+    if (String(ev.alertLevel).indexOf('紅燈') !== -1) {
+      logSheet.getRange(lastRow, 1, 1, 16).setBackground('#fecaca');
+    } else if (String(ev.alertLevel).indexOf('黃燈') !== -1) {
+      logSheet.getRange(lastRow, 1, 1, 16).setBackground('#fef08a');
+    }
+  });
+
+  if (payload.batchesSnapshot && payload.batchesSnapshot.length > 0) {
+    var stateSheet = ss.getSheetByName('八場在養即時狀態') || ss.insertSheet('八場在養即時狀態');
+    stateSheet.clear();
+    stateSheet.appendRow(['批次ID', '場別', '欄位', '來源標記', '批次', '期初頭數', '累計移入', '累計死亡(D)', '安樂死', '遺失', '累計移出/出售', '累計療', '累計隔', '目前存欄', 'JSON備份']);
+    stateSheet.getRange(1, 1, 1, 15).setFontWeight('bold').setBackground('#e2e8f0');
+    payload.batchesSnapshot.forEach(function(b) {
+      var alive = Math.max(0, (Number(b.initHead)||0) + (Number(b.extraIn)||0) - (Number(b.dead)||0) - (Number(b.euth)||0) - (Number(b.lost)||0) - (Number(b.outHead)||0) - (Number(b.sellHead)||0));
+      stateSheet.appendRow([
+        b.id, b.farm, b.pen, b.underPen||'', b.batchCode,
+        b.initHead, b.extraIn||0, b.dead||0, b.euth||0, b.lost||0,
+        (Number(b.outHead)||0)+(Number(b.sellHead)||0), b.treat||0, b.isolate||0, alive, JSON.stringify(b)
+      ]);
+    });
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'success', count: events.length }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+  </div>
+
+  <div class="card-box">
+    <h3>🔄 系統資料重置</h3>
+    <button type="button" class="btn btn-red" id="btnResetAll">⚠️ 恢復為總表初始在養數據</button>
+  </div>
+</div>
+
+<!-- 管理者手動校正彈窗 -->
+<div id="modalEditBatch" class="modal-backdrop">
+  <div class="modal-box">
+    <h3 id="editBatchTitle" style="margin-top:0;">校正批次帳務參數</h3>
+    <div id="editBatchBody"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const FARM_LIST = ["文政", "萬福", "聖賢", "家洪", "後庄保育", "後庄肉豬", "秉豐", "下蚶"];
+const DEFAULT_FARM_STATS = {"文政": {"m_wk": 0.2, "s_wk": 0.627, "y_wk": 1.14, "r_wk": 2.08, "m_day": 0.033, "s_day": 0.168, "y_day": 0.28, "r_day": 0.54}, "萬福": {"m_wk": 0.365, "s_wk": 0.228, "y_wk": 0.71, "r_wk": 1.05, "m_day": 0.055, "s_day": 0.085, "y_day": 0.18, "r_day": 0.31}, "聖賢": {"m_wk": 0.206, "s_wk": 0.229, "y_wk": 0.55, "r_wk": 0.89, "m_day": 0.032, "s_day": 0.068, "y_day": 0.13, "r_day": 0.23}, "家洪": {"m_wk": 0.564, "s_wk": 0.454, "y_wk": 1.24, "r_wk": 1.93, "m_day": 0.097, "s_day": 0.152, "y_day": 0.32, "r_day": 0.55}, "後庄保育": {"m_wk": 0.88, "s_wk": 1.608, "y_wk": 3.29, "r_wk": 5.7, "m_day": 0.151, "s_day": 0.35, "y_day": 0.68, "r_day": 1.2}, "後庄肉豬": {"m_wk": 0.748, "s_wk": 2.178, "y_wk": 4.01, "r_wk": 7.28, "m_day": 0.128, "s_day": 0.92, "y_day": 1.51, "r_day": 2.89}, "秉豐": {"m_wk": 1.101, "s_wk": 1.495, "y_wk": 3.34, "r_wk": 5.59, "m_day": 0.186, "s_day": 0.325, "y_day": 0.67, "r_day": 1.16}, "下蚶": {"m_wk": 0.65, "s_wk": 1.004, "y_wk": 2.16, "r_wk": 3.66, "m_day": 0.106, "s_day": 0.284, "y_day": 0.53, "r_day": 0.96}};
+const INITIAL_BATCHES = [{"id": "文政__0716_133", "farm": "文政", "stage": "nursery", "pen": "A", "underPen": "", "batchCode": "0716", "initHead": 133, "extraIn": 0, "outHead": 28, "sellHead": 0, "dead": 2, "treat": 0, "isolate": 0, "lastAlive": 103, "wkDeadBase": 0, "weekly": {"1": 2, "2": 0, "3": 0, "4": 0, "5": 0}, "status": "active"}, {"id": "文政_易畜_0723_142", "farm": "文政", "stage": "nursery", "pen": "A", "underPen": "易畜", "batchCode": "0723", "initHead": 142, "extraIn": 0, "outHead": 31, "sellHead": 0, "dead": 4, "treat": 0, "isolate": 0, "lastAlive": 107, "wkDeadBase": 0, "weekly": {"1": 4, "2": 0, "3": 0, "4": 0, "5": 0}, "status": "active"}, {"id": "文政_鄉福_0827_340", "farm": "文政", "stage": "nursery", "pen": "B", "underPen": "鄉福", "batchCode": "0827", "initHead": 340, "extraIn": 0, "outHead": 1, "sellHead": 0, "dead": 1, "treat": 0, "isolate": 0, "lastAlive": 338, "wkDeadBase": 0, "weekly": {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0}, "status": "active"}, {"id": "文政__0827_220", "farm": "文政", "stage": "nursery", "pen": "C", "underPen": "", "batchCode": "0827", "initHead": 220, "extraIn": 0, "outHead": 1, "sellHead": 0, "dead": 0, "treat": 0, "isolate": 0, "lastAlive": 219, "wkDeadBase": 0, "weekly": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0}, "status": "active"}, {"id": "文政__0806_253", "farm": "文政", "stage": "nursery", "pen": "D", "underPen": "", "batchCode": "0806", "initHead": 253, "extraIn": 0, "outHead": 4, "sellHead": 0, "dead": 1, "treat": 0, "isolate": 0, "lastAlive": 248, "wkDeadBase": 0, "weekly": {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0}, "status": "active"}, {"id": "萬福__0910_548", "farm": "萬福", "stage": "nursery", "pen": "上春", "underPen": "", "batchCode": "0910", "initHead": 548, "extraIn": 0, "outHead": 293, "sellHead": 235, "dead": 20, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 1, "weekly": {"1": 3, "2": 1, "3": 2, "4": 2, "5": 1, "6": 1, "7": 5, "8": 2, "9": 2, "10": 1}, "status": "cleared"}, {"id": "聖賢__0820_654", "farm": "聖賢", "stage": "nursery", "pen": "上春", "underPen": "", "batchCode": "0820", "initHead": 654, "extraIn": 0, "outHead": 641, "sellHead": 0, "dead": 11, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 1, "weekly": {"1": 0, "2": 4, "3": 0, "4": 2, "5": 0, "6": 1, "7": 3, "8": 1}, "status": "cleared"}, {"id": "聖賢__1112_690", "farm": "聖賢", "stage": "nursery", "pen": "上春", "underPen": "", "batchCode": "1112", "initHead": 690, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 4, "treat": 0, "isolate": 0, "lastAlive": 686, "wkDeadBase": 1, "weekly": {"1": 1, "2": 2, "3": 1}, "status": "active"}, {"id": "家洪_上春_0730_668", "farm": "家洪", "stage": "nursery", "pen": "全場", "underPen": "上春", "batchCode": "0730", "initHead": 668, "extraIn": 0, "outHead": 0, "sellHead": 629, "dead": 29, "treat": 49, "isolate": 14, "lastAlive": 0, "wkDeadBase": 3, "weekly": {"1": 7, "2": 6, "3": 4, "4": 2, "5": 5, "6": 2, "7": 3}, "status": "cleared"}, {"id": "家洪_易畜_0730_185", "farm": "家洪", "stage": "nursery", "pen": "全場", "underPen": "易畜", "batchCode": "0730", "initHead": 185, "extraIn": 0, "outHead": 0, "sellHead": 174, "dead": 2, "treat": 23, "isolate": 3, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 1, "2": 1, "3": 0, "4": 0, "5": 0}, "status": "cleared"}, {"id": "家洪__1022_718", "farm": "家洪", "stage": "nursery", "pen": "全場", "underPen": "", "batchCode": "1022", "initHead": 718, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 42, "treat": 1562, "isolate": 46, "lastAlive": 676, "wkDeadBase": 3, "weekly": {"1": 5, "2": 8, "3": 8, "4": 9, "5": 9, "6": 3}, "status": "active"}, {"id": "後庄保育__0709_796", "farm": "後庄保育", "stage": "nursery", "pen": "上春", "underPen": "", "batchCode": "0709", "initHead": 796, "extraIn": 0, "outHead": 0, "sellHead": 622, "dead": 67, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 1, "weekly": {"1": 54, "2": 7, "3": 5, "4": 1}, "status": "cleared"}, {"id": "後庄保育__0702_60", "farm": "後庄保育", "stage": "nursery", "pen": "易畜", "underPen": "", "batchCode": "0702", "initHead": 60, "extraIn": 0, "outHead": 0, "sellHead": 48, "dead": 2, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 1, "2": 1, "3": 0}, "status": "cleared"}, {"id": "後庄保育__1001_685", "farm": "後庄保育", "stage": "nursery", "pen": "上春", "underPen": "", "batchCode": "1001", "initHead": 685, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 22, "treat": 0, "isolate": 0, "lastAlive": 663, "wkDeadBase": 1, "weekly": {"1": 2, "2": 4, "3": 4, "4": 6, "5": 3, "6": 1, "7": 1, "8": 0, "9": 1}, "status": "active"}, {"id": "後庄肉豬__0305_341", "farm": "後庄肉豬", "stage": "finisher", "pen": "聖賢", "underPen": "", "batchCode": "0305", "initHead": 341, "extraIn": 0, "outHead": 0, "sellHead": 225, "dead": 34, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 33, "2": 1, "3": 0}, "status": "cleared"}, {"id": "後庄肉豬__0319_510", "farm": "後庄肉豬", "stage": "finisher", "pen": "下蚶", "underPen": "", "batchCode": "0319", "initHead": 510, "extraIn": 0, "outHead": 0, "sellHead": 533, "dead": 6, "treat": 0, "isolate": 0, "lastAlive": 54, "wkDeadBase": 0, "weekly": {"1": 1, "2": 1, "3": 2, "4": 2, "5": 0}, "status": "active"}, {"id": "後庄肉豬__0820_630", "farm": "後庄肉豬", "stage": "finisher", "pen": "聖賢", "underPen": "", "batchCode": "0820", "initHead": 630, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 10, "treat": 0, "isolate": 0, "lastAlive": 620, "wkDeadBase": 1, "weekly": {"1": 0, "2": 4, "3": 5, "4": 0, "5": 0, "6": 1}, "status": "active"}, {"id": "後庄肉豬__0910_270", "farm": "後庄肉豬", "stage": "finisher", "pen": "萬福", "underPen": "", "batchCode": "0910", "initHead": 270, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 4, "treat": 0, "isolate": 0, "lastAlive": 266, "wkDeadBase": 1, "weekly": {"1": 2, "2": 0, "3": 1, "4": 1}, "status": "active"}, {"id": "秉豐__0625_219", "farm": "秉豐", "stage": "nursery", "pen": "C", "underPen": "", "batchCode": "0625", "initHead": 219, "extraIn": 0, "outHead": 0, "sellHead": 59, "dead": 0, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0}, "status": "cleared"}, {"id": "秉豐__0917_354", "farm": "秉豐", "stage": "nursery", "pen": "C", "underPen": "", "batchCode": "0917", "initHead": 354, "extraIn": 0, "outHead": 0, "sellHead": 160, "dead": 38, "treat": 0, "isolate": 0, "lastAlive": 156, "wkDeadBase": 2, "weekly": {"1": 0, "2": 10, "3": 12, "4": 3, "5": 2, "6": 1, "7": 0, "8": 1, "9": 3, "10": 4, "11": 2}, "status": "active"}, {"id": "秉豐__0806_323", "farm": "秉豐", "stage": "nursery", "pen": "B", "underPen": "", "batchCode": "0806", "initHead": 323, "extraIn": 0, "outHead": 0, "sellHead": 287, "dead": 18, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 2, "weekly": {"1": 6, "2": 1, "3": 3, "4": 1, "5": 1, "6": 4, "7": 2}, "status": "cleared"}, {"id": "秉豐__0827_435", "farm": "秉豐", "stage": "nursery", "pen": "A", "underPen": "", "batchCode": "0827", "initHead": 435, "extraIn": 0, "outHead": 0, "sellHead": 410, "dead": 25, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0, "2": 1, "3": 7, "4": 0, "5": 1, "6": 4, "7": 5, "8": 4, "9": 2, "10": 1, "11": 0}, "status": "cleared"}, {"id": "秉豐__1029_353", "farm": "秉豐", "stage": "nursery", "pen": "B", "underPen": "", "batchCode": "1029", "initHead": 353, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 65, "treat": 0, "isolate": 0, "lastAlive": 288, "wkDeadBase": 5, "weekly": {"1": 6, "2": 15, "3": 25, "4": 14, "5": 5}, "status": "active"}, {"id": "秉豐__1119_214", "farm": "秉豐", "stage": "nursery", "pen": "A", "underPen": "", "batchCode": "1119", "initHead": 214, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 10, "treat": 0, "isolate": 0, "lastAlive": 204, "wkDeadBase": 6, "weekly": {"1": 4, "2": 6}, "status": "active"}, {"id": "下蚶_下蚶_0813_377", "farm": "下蚶", "stage": "nursery", "pen": "5", "underPen": "下蚶", "batchCode": "0813", "initHead": 377, "extraIn": 0, "outHead": 0, "sellHead": 352, "dead": 20, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 4, "weekly": {"1": 2, "2": 0, "3": 1, "4": 11, "5": 2, "6": 0, "7": 0, "8": 0, "9": 4}, "status": "cleared"}, {"id": "下蚶_裕良_0813_300", "farm": "下蚶", "stage": "nursery", "pen": "6", "underPen": "裕良", "batchCode": "0813", "initHead": 300, "extraIn": 287, "outHead": 287, "sellHead": 256, "dead": 38, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 1, "weekly": {"1": 4, "2": 3, "3": 5, "4": 20, "5": 3, "6": 0, "7": 2, "8": 1}, "status": "cleared"}, {"id": "下蚶_下蚶_0903_318", "farm": "下蚶", "stage": "nursery", "pen": "8", "underPen": "下蚶", "batchCode": "0903", "initHead": 318, "extraIn": 0, "outHead": 0, "sellHead": 293, "dead": 24, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0, "2": 2, "3": 5, "4": 2, "5": 1, "6": 0, "7": 0, "8": 1, "9": 5, "10": 3, "11": 5, "12": 0}, "status": "cleared"}, {"id": "下蚶_裕良_0903_346", "farm": "下蚶", "stage": "nursery", "pen": "7", "underPen": "裕良", "batchCode": "0903", "initHead": 346, "extraIn": 0, "outHead": 0, "sellHead": 288, "dead": 58, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0, "2": 4, "3": 4, "4": 3, "5": 5, "6": 2, "7": 2, "8": 27, "9": 11, "10": 0}, "status": "cleared"}, {"id": "下蚶_下蚶_0702_363", "farm": "下蚶", "stage": "nursery", "pen": "5", "underPen": "下蚶", "batchCode": "0702", "initHead": 363, "extraIn": 0, "outHead": 0, "sellHead": 350, "dead": 2, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 2, "2": 0, "3": 0}, "status": "cleared"}, {"id": "下蚶_裕良_0702_319", "farm": "下蚶", "stage": "nursery", "pen": "6", "underPen": "裕良", "batchCode": "0702", "initHead": 319, "extraIn": 0, "outHead": 0, "sellHead": 279, "dead": 0, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0}, "status": "cleared"}, {"id": "下蚶_裕良_0723_359", "farm": "下蚶", "stage": "nursery", "pen": "7", "underPen": "裕良", "batchCode": "0723", "initHead": 359, "extraIn": 22, "outHead": 0, "sellHead": 368, "dead": 10, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 1, "weekly": {"1": 0, "2": 1, "3": 2, "4": 1, "5": 5, "6": 1}, "status": "cleared"}, {"id": "下蚶_下蚶_0723_385", "farm": "下蚶", "stage": "nursery", "pen": "8", "underPen": "下蚶", "batchCode": "0723", "initHead": 385, "extraIn": 0, "outHead": 22, "sellHead": 350, "dead": 6, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 1, "2": 1, "3": 4, "4": 0}, "status": "cleared"}, {"id": "下蚶_下蚶_0924_350", "farm": "下蚶", "stage": "nursery", "pen": "1", "underPen": "下蚶", "batchCode": "0924", "initHead": 350, "extraIn": 0, "outHead": 0, "sellHead": 338, "dead": 4, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1, "7": 0, "8": 3, "9": 0}, "status": "cleared"}, {"id": "下蚶_裕良_0924_251", "farm": "下蚶", "stage": "nursery", "pen": "6", "underPen": "裕良", "batchCode": "0924", "initHead": 251, "extraIn": 0, "outHead": 0, "sellHead": 231, "dead": 20, "treat": 0, "isolate": 0, "lastAlive": 0, "wkDeadBase": 0, "weekly": {"1": 3, "2": 4, "3": 3, "4": 1, "5": 3, "6": 3, "7": 3, "8": 0, "9": 0}, "status": "cleared"}, {"id": "下蚶_下蚶_1015_332", "farm": "下蚶", "stage": "nursery", "pen": "3", "underPen": "下蚶", "batchCode": "1015", "initHead": 332, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 10, "treat": 0, "isolate": 0, "lastAlive": 322, "wkDeadBase": 5, "weekly": {"1": 0, "2": 1, "3": 0, "4": 3, "5": 0, "6": 1, "7": 5}, "status": "active"}, {"id": "下蚶_裕良_1015_326", "farm": "下蚶", "stage": "nursery", "pen": "4", "underPen": "裕良", "batchCode": "1015", "initHead": 326, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 16, "treat": 0, "isolate": 0, "lastAlive": 310, "wkDeadBase": 7, "weekly": {"1": 1, "2": 1, "3": 0, "4": 4, "5": 1, "6": 2, "7": 7}, "status": "active"}, {"id": "下蚶_下蚶_1105_293", "farm": "下蚶", "stage": "nursery", "pen": "1", "underPen": "下蚶", "batchCode": "1105", "initHead": 293, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 5, "treat": 0, "isolate": 0, "lastAlive": 288, "wkDeadBase": 1, "weekly": {"1": 0, "2": 2, "3": 2, "4": 1}, "status": "active"}, {"id": "下蚶_裕良_1105_255", "farm": "下蚶", "stage": "nursery", "pen": "2", "underPen": "裕良", "batchCode": "1105", "initHead": 255, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 15, "treat": 0, "isolate": 0, "lastAlive": 240, "wkDeadBase": 1, "weekly": {"1": 6, "2": 2, "3": 6, "4": 1}, "status": "active"}, {"id": "下蚶_下蚶_1126_340", "farm": "下蚶", "stage": "nursery", "pen": "全場", "underPen": "下蚶", "batchCode": "1126", "initHead": 340, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 1, "treat": 0, "isolate": 0, "lastAlive": 339, "wkDeadBase": 1, "weekly": {"1": 1}, "status": "active"}, {"id": "下蚶_裕良_1126_270", "farm": "下蚶", "stage": "nursery", "pen": "全場", "underPen": "裕良", "batchCode": "1126", "initHead": 270, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 0, "treat": 0, "isolate": 0, "lastAlive": 270, "wkDeadBase": 0, "weekly": {"1": 0}, "status": "active"}, {"id": "下蚶_易畜_1126_32", "farm": "下蚶", "stage": "nursery", "pen": "全場", "underPen": "易畜", "batchCode": "1126", "initHead": 32, "extraIn": 0, "outHead": 0, "sellHead": 0, "dead": 0, "treat": 0, "isolate": 0, "lastAlive": 32, "wkDeadBase": 0, "weekly": {"1": 0}, "status": "active"}];
+
+const STORAGE_KEYS = {
+  BATCHES: 'platform8_batches_v1',
+  STAFF: 'platform8_staff_v1',
+  LOGS: 'platform8_logs_v1',
+  QUEUE: 'platform8_sync_queue_v1',
+  GAS_URL: 'platform8_gas_url_v1',
+  STATS: 'platform8_farm_stats_v1'
+};
+
+let detailFarmFilter = 'ALL';
+let detailStatusFilter = 'active';
+let weeklyFarm = 'ALL';
+let matrixMode = 'count';
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+function getBatches() { return loadJSON(STORAGE_KEYS.BATCHES, INITIAL_BATCHES); }
+function setBatches(list) { saveJSON(STORAGE_KEYS.BATCHES, list); }
+function getAllFarmStats() { return loadJSON(STORAGE_KEYS.STATS, DEFAULT_FARM_STATS); }
+function getFarmStats(farm) {
+  const all = getAllFarmStats();
+  return all[farm] || { m_wk: 0.5, s_wk: 0.5, y_wk: 1.25, r_wk: 2.0, m_day: 0.08, s_day: 0.15, y_day: 0.30, r_day: 0.53 };
+}
+
+function calcCurrentAlive(b) {
+  return Math.max(0, (Number(b.initHead)||0) + (Number(b.extraIn)||0) - (Number(b.dead)||0) - (Number(b.euth)||0) - (Number(b.lost)||0) - (Number(b.outHead)||0) - (Number(b.sellHead)||0));
+}
+function calcSurvivalRate(b) {
+  const denom = (Number(b.initHead)||0) + (Number(b.extraIn)||0);
+  if (denom <= 0) return 100;
+  const loss = (Number(b.dead)||0) + (Number(b.euth)||0);
+  return Math.max(0, ((denom - loss) / denom) * 100);
+}
+function formatBatchTitle(b) {
+  const src = b.underPen ? `(${b.underPen})` : '';
+  return `${b.pen}欄 ${src} · ${b.batchCode}批`;
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._t);
+  window._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
+}
+
+function enrichBatches() {
+  return getBatches().map(b => {
+    const st = getFarmStats(b.farm);
+    const denom = (Number(b.initHead)||0) + (Number(b.extraIn)||0);
+    const wkDead = Number(b.wkDeadBase)||0;
+    const wkPct = denom > 0 ? (wkDead / denom) * 100 : 0;
+    const alive = calcCurrentAlive(b);
+    const surv = calcSurvivalRate(b);
+
+    let light = 'green';
+    if (b.status === 'active') {
+      if (wkPct > st.r_wk && wkDead > 0) light = 'red';
+      else if (wkPct > st.y_wk && wkDead > 0) light = 'yellow';
+    }
+    return { ...b, st, denom, wkDead, wkPct, alive, surv, light };
+  });
+}
+
+// ==========================================
+// 頁面 1：在養總覽
+// ==========================================
+function renderOverview() {
+  const enriched = enrichBatches();
+  window._enriched = enriched;
+
+  let nAlive = 0, nInit = 0, nLoss = 0, nRed = 0, nYel = 0, nCnt = 0;
+  let fAlive = 0, fInit = 0, fLoss = 0, fRed = 0, fYel = 0, fCnt = 0;
+  const alerts = [];
+
+  enriched.forEach(b => {
+    if (b.status !== 'active') return;
+    if (b.stage === 'nursery') {
+      nCnt++; nAlive += b.alive; nInit += b.denom; nLoss += ((b.dead||0)+(b.euth||0));
+      if (b.light === 'red') nRed++;
+      if (b.light === 'yellow') nYel++;
+    } else {
+      fCnt++; fAlive += b.alive; fInit += b.denom; fLoss += ((b.dead||0)+(b.euth||0));
+      if (b.light === 'red') fRed++;
+      if (b.light === 'yellow') fYel++;
+    }
+    if (b.light === 'red' || b.light === 'yellow') alerts.push(b);
+  });
+
+  document.getElementById('nActiveTag').textContent = `${nCnt} 批在養`;
+  document.getElementById('nAliveTotal').textContent = nAlive.toLocaleString() + ' 頭';
+  document.getElementById('nAvgSurv').textContent = (nInit > 0 ? ((nInit - nLoss)/nInit*100).toFixed(1) : '100.0') + '%';
+  document.getElementById('nAlertCount').innerHTML = `<span style="color:#dc2626;">${nRed}紅</span> / <span style="color:#d97706;">${nYel}黃</span>`;
+
+  document.getElementById('fActiveTag').textContent = `${fCnt} 批在養`;
+  document.getElementById('fAliveTotal').textContent = fAlive.toLocaleString() + ' 頭';
+  document.getElementById('fAvgSurv').textContent = (fInit > 0 ? ((fInit - fLoss)/fInit*100).toFixed(1) : '100.0') + '%';
+  document.getElementById('fAlertCount').innerHTML = `<span style="color:#dc2626;">${fRed}紅</span> / <span style="color:#d97706;">${fYel}黃</span>`;
+
+  // 渲染 8 場各自小卡
+  let farmsHtml = '';
+  FARM_LIST.forEach(fName => {
+    const fList = enriched.filter(b => b.farm === fName && b.status === 'active');
+    const aliveSum = fList.reduce((s, x) => s + x.alive, 0);
+    const initSum = fList.reduce((s, x) => s + x.denom, 0);
+    const lossSum = fList.reduce((s, x) => s + ((x.dead||0)+(x.euth||0)), 0);
+    const treatSum = fList.reduce((s, x) => s + (x.treat||0), 0);
+    const isoSum = fList.reduce((s, x) => s + (x.isolate||0), 0);
+    const surv = initSum > 0 ? (((initSum - lossSum)/initSum)*100).toFixed(1) : '100.0';
+    const isFin = fName.includes('肉豬');
+
+    farmsHtml += `
+      <div class="farm-card" style="border-left:4px solid ${isFin ? '#b45309' : '#0f766e'};">
+        <div class="farm-card-top">
+          <span class="farm-card-name">${fName}</span>
+          <span class="tag ${isFin ? 'tag-f' : 'tag-n'}">${fList.length} 批在養</span>
+        </div>
+        <div style="font-size:20px;font-weight:900;color:${isFin ? '#b45309' : '#0f766e'};">${aliveSum.toLocaleString()} <span style="font-size:12px;color:#64748b;">頭</span></div>
+        <div style="font-size:12px;color:#475569;margin-top:4px;display:flex;justify-content:space-between;">
+          <span>育成率：<strong>${surv}%</strong></span>
+          <span>累計療${treatSum} / 隔${isoSum}</span>
+        </div>
+      </div>
+    `;
+  });
+  document.getElementById('farmsSummaryGrid').innerHTML = farmsHtml;
+
+  const alertBox = document.getElementById('overviewAlertCards');
+  if (alerts.length === 0) {
+    alertBox.innerHTML = '<div style="color:#166534;font-weight:700;font-size:14px;padding:6px 0;">🟢 目前八場所有在養批次本週死汰皆在 μ+1.5σ 正常範圍內！</div>';
+  } else {
+    alertBox.innerHTML = alerts.map(b => `
+      <div class="alert-item ${b.light}">
+        <div style="display:flex;justify-content:space-between;font-weight:900;">
+          <span>[${b.farm}] ${formatBatchTitle(b)}</span>
+          <span>${b.light === 'red' ? '🚨 >3σ紅燈' : '⚠️ >1.5σ黃燈'}</span>
+        </div>
+        <div style="margin-top:4px;">本週死汰：<strong>${b.wkDead} 頭</strong> (${b.wkPct.toFixed(2)}%)</div>
+        <div style="font-size:12px;opacity:0.85;">該場門檻：1.5σ ${b.st.y_wk}% ｜ 3σ ${b.st.r_wk}% ｜ 育成率 ${b.surv.toFixed(1)}%</div>
+      </div>
+    `).join('');
+  }
+}
+
+// ==========================================
+// 頁面 2：各場批次狀況明細
+// ==========================================
+function renderDetails() {
+  const enriched = enrichBatches();
+  window._enriched = enriched;
+
+  const filterBar = document.getElementById('detailFarmFilters');
+  const farmBtns = ['ALL', ...FARM_LIST].map(f => {
+    const label = f === 'ALL' ? '全部場區' : f;
+    return `<button type="button" class="pill-btn ${detailFarmFilter === f ? 'active' : ''}" data-dfarm="${f}">${label}</button>`;
+  }).join('');
+  filterBar.innerHTML = farmBtns;
+
+  const filtered = enriched.filter(b => {
+    if (detailFarmFilter !== 'ALL' && b.farm !== detailFarmFilter) return false;
+    if (detailStatusFilter === 'cleared') return b.status === 'cleared';
+    if (b.status !== 'active') return false;
+    if (detailStatusFilter === 'alert') return b.light === 'red' || b.light === 'yellow';
+    return true;
+  });
+
+  let tbody = '';
+  filtered.forEach(b => {
+    const trClass = b.status === 'cleared' ? 'row-cleared' : (b.light === 'red' ? 'row-red' : (b.light === 'yellow' ? 'row-yellow' : ''));
+    const stgBadge = b.stage === 'nursery' ? `<span class="tag tag-n">${b.farm}</span>` : `<span class="tag tag-f">${b.farm}</span>`;
+    let statusTag = '<span class="tag tag-ok">正常</span>';
+    if (b.status === 'cleared') statusTag = '<span class="tag" style="background:#e2e8f0;color:#475569;">已出清</span>';
+    else if (b.light === 'red') statusTag = '<span class="tag tag-r">🚨 >3σ紅燈</span>';
+    else if (b.light === 'yellow') statusTag = '<span class="tag tag-y">⚠️ >1.5σ黃燈</span>';
+
+    tbody += `
+      <tr class="${trClass}">
+        <td>${stgBadge}</td>
+        <td><strong>${formatBatchTitle(b)}</strong></td>
+        <td>${b.initHead}</td>
+        <td>${b.extraIn || 0}</td>
+        <td>${b.dead || 0}</td>
+        <td>${b.euth || 0}</td>
+        <td>${b.lost || 0}</td>
+        <td>${(b.outHead || 0) + (b.sellHead || 0)}</td>
+        <td>${b.treat || 0}</td>
+        <td>${b.isolate || 0}</td>
+        <td><strong style="font-size:14px;">${b.alive}</strong></td>
+        <td>${b.wkPct.toFixed(2)}% <span style="color:#64748b;font-size:11px;">(${b.st.y_wk}/${b.st.r_wk})</span></td>
+        <td><strong style="color:${b.surv>=95?'#15803d':(b.surv>=90?'#b45309':'#dc2626')};">${b.surv.toFixed(1)}%</strong></td>
+        <td>${statusTag}</td>
+        <td><button type="button" class="pill-btn" style="padding:3px 8px;font-size:12px;" data-edit-id="${b.id}">✏️校正</button></td>
+      </tr>
+    `;
+  });
+  document.getElementById('adminTableBody').innerHTML = tbody || '<tr><td colspan="15" style="text-align:center;padding:24px;color:#64748b;">無符合篩選條件的批次</td></tr>';
+}
+
+// ==========================================
+// 頁面 3：每週死汰矩陣（依批次進場日期由早到晚排列，可一鍵切換頭數/死亡率%）
+// ==========================================
+function renderWeeklyMatrix() {
+  const wrap = document.getElementById('weeklyMatrixWrap');
+  const sel = document.getElementById('weeklyFarmSelect');
+  if (sel.options.length === 0) {
+    sel.innerHTML = `<option value="ALL">全部八場（依批次早→晚）</option>` + FARM_LIST.map(f => `<option value="${f}">${f}</option>`).join('');
+    sel.value = weeklyFarm;
+  }
+
+  const enriched = enrichBatches()
+    .filter(b => (weeklyFarm === 'ALL' || b.farm === weeklyFarm) && b.status === 'active')
+    .sort((a, b) => {
+      const ca = String(a.batchCode || '9999').padStart(4, '0');
+      const cb = String(b.batchCode || '9999').padStart(4, '0');
+      if (ca !== cb) return ca.localeCompare(cb);
+      return a.farm.localeCompare(b.farm);
+    });
+
+  const weeks = Array.from({ length: 14 }, (_, i) => i + 1);
+  let thead = `<thead><tr>
+    <th class="sticky-col">場別 · 欄位/批次</th>
+    <th>期初頭數</th>
+    <th>目前存欄</th>
+    <th>育成率</th>
+    ${weeks.map(w => `<th>第${w}周</th>`).join('')}
+  </tr></thead>`;
+
+  let tbody = '<tbody>';
+  enriched.forEach(b => {
+    const weekly = b.weekly || {};
+    const wkKeys = Object.keys(weekly).map(Number).filter(n => !isNaN(n));
+    const maxWk = wkKeys.length > 0 ? Math.max(...wkKeys) : -1;
+
+    let cells = '';
+    weeks.forEach(w => {
+      const val = weekly[String(w)];
+      if (val === undefined || val === null || val === '') {
+        cells += `<td></td>`;
+      } else {
+        const deadNum = Number(val);
+        const ratePct = b.denom > 0 ? (deadNum / b.denom) * 100 : 0;
+        let cls = '';
+        if (w === maxWk) cls = 'cell-latest';
+        else if (ratePct > b.st.r_wk && deadNum > 0) cls = 'cell-red';
+        else if (ratePct > b.st.y_wk && deadNum > 0) cls = 'cell-yellow';
+
+        const displayVal = matrixMode === 'count' ? deadNum : `${ratePct.toFixed(2)}%`;
+        cells += `<td class="${cls}">${displayVal}</td>`;
+      }
+    });
+
+    tbody += `<tr>
+      <td class="sticky-col">[${b.farm}] ${formatBatchTitle(b)}</td>
+      <td>${b.denom}</td>
+      <td>${b.alive}</td>
+      <td><strong>${b.surv.toFixed(1)}%</strong></td>
+      ${cells}
+    </tr>`;
+  });
+  tbody += '</tbody>';
+  wrap.innerHTML = `<table class="matrix-table">${thead}${tbody}</table>`;
+  window._matrixExport = { enriched, weeks };
+}
+
+// ==========================================
+// 頁面 4：流水帳
+// ==========================================
+function renderLogs() {
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+  let html = '';
+  logs.forEach(ev => {
+    const isRed = String(ev.alertLevel||'').includes('紅燈');
+    const isYel = String(ev.alertLevel||'').includes('黃燈');
+    html += `
+      <tr class="${isRed?'row-red':(isYel?'row-yellow':'')}">
+        <td>${ev.date || ''}</td>
+        <td><strong>${ev.farm || ''}</strong></td>
+        <td>${ev.staff || ''}</td>
+        <td>${ev.batchTitle || ''}</td>
+        <td>${ev.type || ''}</td>
+        <td>${ev.deltaDead || 0}</td>
+        <td>${ev.deltaTreat || 0}</td>
+        <td>${ev.deltaIso || 0}</td>
+        <td>${ev.moveCount || 0}</td>
+        <td>${ev.targetDesc || '-'}</td>
+        <td>${ev.alertLevel || '正常'}</td>
+        <td>${ev.remainAlive !== undefined ? ev.remainAlive : '-'}</td>
+      </tr>
+    `;
+  });
+  document.getElementById('logsTableBody').innerHTML = html || '<tr><td colspan="12" style="text-align:center;padding:20px;color:#64748b;">尚無現場填報紀錄</td></tr>';
+}
+
+// ==========================================
+// 頁面 5：各場 σ 預警基準微調與串接設定
+// ==========================================
+function renderSettings() {
+  const allStats = getAllFarmStats();
+  let rows = '';
+  FARM_LIST.forEach(f => {
+    const s = allStats[f] || DEFAULT_FARM_STATS[f];
+    rows += `
+      <tr>
+        <td><strong>${f}</strong></td>
+        <td>${s.m_wk.toFixed(2)}%</td>
+        <td>${s.s_wk.toFixed(2)}%</td>
+        <td><input type="number" step="0.01" class="sigma-input" data-sfarm="${f}" data-sfield="y_wk" value="${s.y_wk}"></td>
+        <td><input type="number" step="0.01" class="sigma-input" data-sfarm="${f}" data-sfield="r_wk" value="${s.r_wk}"></td>
+        <td><input type="number" step="0.01" class="sigma-input" data-sfarm="${f}" data-sfield="y_day" value="${s.y_day}"></td>
+        <td><input type="number" step="0.01" class="sigma-input" data-sfarm="${f}" data-sfield="r_day" value="${s.r_day}"></td>
+      </tr>
+    `;
+  });
+  document.getElementById('sigmaTableBody').innerHTML = rows;
+
+  const staff = loadJSON(STORAGE_KEYS.STAFF, []);
+  const box = document.getElementById('adminStaffList');
+  box.innerHTML = staff.length === 0
+    ? '<span style="font-size:13px;color:#64748b;">目前尚無人員名單（員工手機端首次輸入姓名後會自動加入）</span>'
+    : staff.map(s => `<span class="staff-chip">👷 ${s} <button type="button" data-del-staff="${s}">✕</button></span>`).join('');
+
+  document.getElementById('gasUrlInput').value = localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
+}
+
+function copyLineSummary() {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = enrichBatches().filter(b => b.status === 'active');
+  const nList = list.filter(b => b.stage === 'nursery');
+  const fList = list.filter(b => b.stage === 'finisher');
+
+  const nAlive = nList.reduce((s,b)=>s+b.alive, 0);
+  const fAlive = fList.reduce((s,b)=>s+b.alive, 0);
+  const reds = list.filter(b => b.light === 'red');
+  const yellows = list.filter(b => b.light === 'yellow');
+
+  let msg = `🐷【八場平台每日在養與死汰戰情快報】(${today})\n`;
+  msg += `━━━━━━━━━━━━━━━━\n`;
+  msg += `■ 保育7場合計：${nList.length} 批｜存欄 ${nAlive.toLocaleString()} 頭\n`;
+  msg += `■ 後庄肉豬合計：${fList.length} 批｜存欄 ${fAlive.toLocaleString()} 頭\n`;
+  msg += `■ 全平台在養總計：${(nAlive + fAlive).toLocaleString()} 頭\n`;
+  msg += `━━━━━━━━━━━━━━━━\n`;
+  FARM_LIST.forEach(f => {
+    const fl = list.filter(b => b.farm === f);
+    const fa = fl.reduce((s,b)=>s+b.alive, 0);
+    msg += `• ${f}：${fa.toLocaleString()} 頭 (${fl.length}批)\n`;
+  });
+  if (reds.length > 0 || yellows.length > 0) {
+    msg += `━━━━━━━━━━━━━━━━\n`;
+    reds.forEach(b => { msg += `🚨 [>3σ紅燈] ${b.farm} ${formatBatchTitle(b)}：本週死 ${b.wkDead}頭 (${b.wkPct.toFixed(2)}%)\n`; });
+    yellows.forEach(b => { msg += `⚠️ [>1.5σ黃燈] ${b.farm} ${formatBatchTitle(b)}：本週死 ${b.wkDead}頭 (${b.wkPct.toFixed(2)}%)\n`; });
+  }
+  navigator.clipboard.writeText(msg).then(() => showToast('📋 已複製八場 LINE 戰情快報'));
+}
+
+async function pullFromCloud() {
+  const url = localStorage.getItem(STORAGE_KEYS.GAS_URL);
+  if (!url) { showToast('請先在「5. σ基準與串接設定」填入專用網址'); return; }
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.status === 'ok' && Array.isArray(data.batches) && data.batches.length > 0) {
+      setBatches(data.batches);
+      renderOverview();
+      renderDetails();
+      renderWeeklyMatrix();
+      showToast('☁️ 已從專用 Google 試算表同步最新存欄！');
+    } else {
+      showToast('雲端尚無最新快照資料');
+    }
+  } catch (e) {
+    showToast('同步失敗，請確認權限設定');
+  }
+}
+
+function exportCsv(filename, rows) {
+  const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+
+  if (t.dataset.tab) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    t.classList.add('active');
+    ['overview','details','weekly','logs','settings'].forEach(k => {
+      document.getElementById('tab-' + k).classList.toggle('hidden', t.dataset.tab !== k);
+    });
+    if (t.dataset.tab === 'overview') renderOverview();
+    if (t.dataset.tab === 'details') renderDetails();
+    if (t.dataset.tab === 'weekly') renderWeeklyMatrix();
+    if (t.dataset.tab === 'logs') renderLogs();
+    if (t.dataset.tab === 'settings') renderSettings();
+    return;
+  }
+
+  if (t.dataset.dfarm) {
+    detailFarmFilter = t.dataset.dfarm;
+    detailStatusFilter = 'active';
+    document.querySelectorAll('[data-status-filter]').forEach(b => b.classList.remove('active'));
+    renderDetails();
+    return;
+  }
+
+  if (t.dataset.statusFilter) {
+    const isSame = detailStatusFilter === t.dataset.statusFilter;
+    detailStatusFilter = isSame ? 'active' : t.dataset.statusFilter;
+    document.querySelectorAll('[data-status-filter]').forEach(b => b.classList.toggle('active', b.dataset.statusFilter === detailStatusFilter));
+    renderDetails();
+    return;
+  }
+
+  if (t.id === 'btnToggleMatrixMode') {
+    matrixMode = matrixMode === 'count' ? 'rate' : 'count';
+    t.textContent = matrixMode === 'count'
+      ? '🔄 目前顯示：死亡頭數（點此切換為死亡率 %）'
+      : '🔄 目前顯示：死亡率 %（點此切換為死亡頭數）';
+    renderWeeklyMatrix();
+    return;
+  }
+
+  if (t.id === 'btnCopyLineReport') { copyLineSummary(); return; }
+  if (t.id === 'btnPullCloud1' || t.id === 'btnPullCloud2') { pullFromCloud(); return; }
+
+  if (t.id === 'btnExportCsv') {
+    const list = enrichBatches();
+    const rows = [['場別','欄位','來源標記','批次','狀態','期初頭數','累計移入','累計死亡D','安樂死','遺失','移出或出售','累計療','累計隔','目前存欄','本週死汰率','育成率']];
+    list.forEach(b => rows.push([
+      b.farm, b.pen, b.underPen||'', b.batchCode, b.status==='active'?'在養':'已出清',
+      b.initHead, b.extraIn||0, b.dead||0, b.euth||0, b.lost||0, (b.outHead||0)+(b.sellHead||0),
+      b.treat||0, b.isolate||0, b.alive, b.wkPct.toFixed(2)+'%', b.surv.toFixed(2)+'%'
+    ]));
+    exportCsv(`八場批次狀況明細_${new Date().toISOString().slice(0,10)}.csv`, rows);
+    return;
+  }
+
+  if (t.id === 'btnExportMatrixCsv') {
+    const { enriched, weeks } = window._matrixExport || { enriched: [], weeks: [] };
+    const rows = [['場別','欄位批次','期初頭數','目前存欄','育成率', ...weeks.map(w => `第${w}周`)]];
+    enriched.forEach(b => {
+      const weekly = b.weekly || {};
+      const vals = weeks.map(w => {
+        const v = weekly[String(w)];
+        if (v === undefined || v === null || v === '') return '';
+        return matrixMode === 'count' ? v : (b.denom > 0 ? ((Number(v)/b.denom)*100).toFixed(2)+'%' : '0%');
+      });
+      rows.push([b.farm, formatBatchTitle(b), b.denom, b.alive, b.surv.toFixed(1)+'%', ...vals]);
+    });
+    exportCsv(`八場每週死汰矩陣_${new Date().toISOString().slice(0,10)}.csv`, rows);
+    return;
+  }
+
+  if (t.id === 'btnExportLogsCsv') {
+    const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+    const rows = [['填報日期','場別','填報人','欄位批次','異動類型','死亡安樂死','新增療','新增隔','移轉出售入舍','目標去向','預警燈號','剩餘存欄']];
+    logs.forEach(ev => rows.push([ev.date, ev.farm, ev.staff, ev.batchTitle, ev.type, ev.deltaDead||0, ev.deltaTreat||0, ev.deltaIso||0, ev.moveCount||0, ev.targetDesc||'', ev.alertLevel||'', ev.remainAlive??'']));
+    exportCsv(`八場異動流水帳_${new Date().toISOString().slice(0,10)}.csv`, rows);
+    return;
+  }
+
+  if (t.id === 'btnSaveSigmaStats') {
+    const allStats = getAllFarmStats();
+    document.querySelectorAll('.sigma-input').forEach(inp => {
+      const f = inp.dataset.sfarm;
+      const fld = inp.dataset.sfield;
+      if (!allStats[f]) allStats[f] = { ...DEFAULT_FARM_STATS[f] };
+      allStats[f][fld] = Number(inp.value || 0);
+    });
+    saveJSON(STORAGE_KEYS.STATS, allStats);
+    showToast('💾 已儲存各場 μ+1.5σ / μ+3.0σ 預警基準！');
+    return;
+  }
+
+  if (t.id === 'btnResetSigmaStats') {
+    saveJSON(STORAGE_KEYS.STATS, DEFAULT_FARM_STATS);
+    renderSettings();
+    showToast('↺ 已恢復 Excel 9～11 月自動計算基準');
+    return;
+  }
+
+  if (t.id === 'btnAdminAddStaff') {
+    const name = document.getElementById('adminNewStaff').value.trim();
+    if (!name) return;
+    const list = loadJSON(STORAGE_KEYS.STAFF, []);
+    if (!list.includes(name)) list.push(name);
+    saveJSON(STORAGE_KEYS.STAFF, list);
+    document.getElementById('adminNewStaff').value = '';
+    renderSettings();
+    showToast('已新增人員：' + name);
+    return;
+  }
+
+  if (t.dataset.delStaff) {
+    const name = t.dataset.delStaff;
+    const list = loadJSON(STORAGE_KEYS.STAFF, []).filter(x => x !== name);
+    saveJSON(STORAGE_KEYS.STAFF, list);
+    renderSettings();
+    showToast('已移除人員：' + name);
+    return;
+  }
+
+  if (t.id === 'btnSaveGasUrl') {
+    localStorage.setItem(STORAGE_KEYS.GAS_URL, document.getElementById('gasUrlInput').value.trim());
+    showToast('💾 已儲存專用串接網址！');
+    return;
+  }
+
+  if (t.id === 'btnTestSync') {
+    const u = document.getElementById('gasUrlInput').value.trim();
+    if (!u) { showToast('請先輸入網址'); return; }
+    localStorage.setItem(STORAGE_KEYS.GAS_URL, u);
+    fetch(u, {
+      method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'syncBatch', events: [{ date: new Date().toISOString().slice(0,10), farm: '全平台', staff: '管理者測試', batchTitle: '系統測試', type: '連線建表測試', alertLevel: '正常' }], batchesSnapshot: getBatches() })
+    }).then(() => showToast('✔ 測試封包已送出，請檢查專用 Google 試算表！'));
+    return;
+  }
+
+  if (t.id === 'btnCopyGasCode') {
+    navigator.clipboard.writeText(document.getElementById('gasCodeBlock').textContent).then(() => showToast('📋 已複製專用 Apps Script 程式碼'));
+    return;
+  }
+
+  if (t.id === 'btnResetAll') {
+    if (confirm('確定恢復為總表初始在養數據？')) {
+      setBatches(INITIAL_BATCHES);
+      saveJSON(STORAGE_KEYS.LOGS, []);
+      saveJSON(STORAGE_KEYS.QUEUE, []);
+      renderOverview();
+      showToast('已恢復初始數據');
+    }
+    return;
+  }
+
+  if (t.dataset.editId) {
+    const b = getBatches().find(x => x.id === t.dataset.editId);
+    if (!b) return;
+    document.getElementById('editBatchTitle').textContent = `校正 [${b.farm}] ${formatBatchTitle(b)}`;
+    document.getElementById('editBatchBody').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div><label style="font-size:12px;font-weight:700;">期初頭數</label><input type="number" id="edInit" value="${b.initHead}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">累計移入</label><input type="number" id="edIn" value="${b.extraIn||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">累計死亡(D)</label><input type="number" id="edDead" value="${b.dead||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">安樂死</label><input type="number" id="edEuth" value="${b.euth||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">遺失盤差</label><input type="number" id="edLost" value="${b.lost||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">移出/出售總數</label><input type="number" id="edOut" value="${(b.outHead||0)+(b.sellHead||0)}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">累計治療(療)</label><input type="number" id="edTreat" value="${b.treat||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">累計隔離(隔)</label><input type="number" id="edIso" value="${b.isolate||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">本週累計死汰</label><input type="number" id="edWkDead" value="${b.wkDeadBase||0}" style="width:100%;"></div>
+        <div><label style="font-size:12px;font-weight:700;">狀態</label>
+          <select id="edStatus" style="width:100%;">
+            <option value="active" ${b.status==='active'?'selected':''}>在養中</option>
+            <option value="cleared" ${b.status==='cleared'?'selected':''}>已出清歸零</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-teal" style="flex:1;" data-save-edit="${b.id}">儲存</button>
+        <button type="button" class="btn btn-slate" onclick="document.getElementById('modalEditBatch').classList.remove('open')">取消</button>
+      </div>
+    `;
+    document.getElementById('modalEditBatch').classList.add('open');
+    return;
+  }
+
+  if (t.dataset.saveEdit) {
+    const batches = getBatches();
+    const b = batches.find(x => x.id === t.dataset.saveEdit);
+    if (b) {
+      b.initHead = Number(document.getElementById('edInit').value || 0);
+      b.extraIn = Number(document.getElementById('edIn').value || 0);
+      b.dead = Number(document.getElementById('edDead').value || 0);
+      b.euth = Number(document.getElementById('edEuth').value || 0);
+      b.lost = Number(document.getElementById('edLost').value || 0);
+      b.outHead = Number(document.getElementById('edOut').value || 0);
+      b.sellHead = 0;
+      b.treat = Number(document.getElementById('edTreat').value || 0);
+      b.isolate = Number(document.getElementById('edIso').value || 0);
+      b.wkDeadBase = Number(document.getElementById('edWkDead').value || 0);
+      b.status = document.getElementById('edStatus').value;
+      setBatches(batches);
+      document.getElementById('modalEditBatch').classList.remove('open');
+      renderDetails();
+      showToast('已更新批次參數');
+    }
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'weeklyFarmSelect') {
+    weeklyFarm = e.target.value;
+    renderWeeklyMatrix();
+  }
+});
+
+renderOverview();
+</script>
+</body>
+</html>
